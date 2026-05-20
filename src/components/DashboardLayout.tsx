@@ -1,15 +1,47 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Activity, LayoutDashboard, Ticket, ServerCrash, Settings, Bell, Search, Menu } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
+import { toast } from "sonner";
+import { Activity, LayoutDashboard, Ticket, ServerCrash, Settings, Bell, Search, Menu, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  
+  // State untuk menyimpan data user yang sedang login
+  const [userMetadata, setUserMetadata] = useState<{ email: string; fullName: string } | null>(null);
+
+  // Fungsi untuk mengambil sesi user saat komponen pertama kali dirender
+  useEffect(() => {
+    const fetchUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        setUserMetadata({
+          email: user.email || "No Email",
+          // Mengambil full_name dari metadata saat register, fallback ke email jika kosong
+          fullName: user.user_metadata?.full_name || user.email?.split('@')[0] || "User",
+        });
+      }
+    };
+    fetchUser();
+  }, []);
+
+  // Fungsi Logout
+  const handleLogout = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      toast.error("Gagal logout: " + error.message);
+    } else {
+      toast.success("Berhasil keluar dari sistem.");
+      router.push("/login"); // Alihkan ke halaman login
+    }
+  };
 
   const navItems = [
     { name: "Overview", href: "/", icon: LayoutDashboard },
@@ -17,6 +49,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { name: "Infrastructure", href: "/infrastructure", icon: ServerCrash },
     { name: "SLA Policies", href: "/settings", icon: Settings },
   ];
+
+  // Ekstrak inisial nama (Misal: "Firsawanto Saputra" -> "FS")
+  const getInitials = (name: string) => {
+    const names = name.split(" ");
+    if (names.length >= 2) {
+      return (names[0][0] + names[names.length - 1][0]).toUpperCase();
+    }
+    return name.substring(0, 2).toUpperCase();
+  };
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full bg-slate-950 text-slate-300">
@@ -45,14 +86,36 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           })}
         </nav>
       </div>
-      <div className="p-6 border-t border-slate-800 mt-auto">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold">FS</div>
-          <div>
-            <p className="text-sm font-medium text-white">IT Supervisor</p>
-            <p className="text-xs text-slate-500">Online</p>
+      
+      {/* BAGIAN BAWAH SIDEBAR: Profil User & Logout */}
+      <div className="p-6 border-t border-slate-800 mt-auto flex flex-col gap-4">
+        {userMetadata ? (
+          <div className="flex items-center gap-3 overflow-hidden">
+            <div className="w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold shrink-0">
+              {getInitials(userMetadata.fullName)}
+            </div>
+            <div className="truncate">
+              <p className="text-sm font-medium text-white truncate">{userMetadata.fullName}</p>
+              <p className="text-xs text-slate-500 truncate">{userMetadata.email}</p>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="animate-pulse flex items-center gap-3">
+             <div className="w-10 h-10 rounded-full bg-slate-800"></div>
+             <div className="flex-1 space-y-2">
+                <div className="h-3 bg-slate-800 rounded w-3/4"></div>
+                <div className="h-3 bg-slate-800 rounded w-1/2"></div>
+             </div>
+          </div>
+        )}
+        
+        <Button 
+          variant="ghost" 
+          onClick={handleLogout}
+          className="w-full justify-start text-rose-400 hover:text-rose-300 hover:bg-rose-400/10 transition-colors"
+        >
+          <LogOut className="w-4 h-4 mr-3" /> Sign Out
+        </Button>
       </div>
     </div>
   );
@@ -68,7 +131,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {/* TOP NAVBAR */}
         <header className="h-16 md:h-20 bg-white border-b border-slate-200 flex items-center justify-between px-4 md:px-8 shadow-sm z-10 flex-shrink-0">
           <div className="flex items-center gap-4">
-            {/* MOBILE MENU TRIGGER */}
             <Sheet>
               <SheetTrigger asChild>
                 <Button variant="ghost" size="icon" className="md:hidden">
@@ -91,7 +153,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </div>
             <Button variant="outline" size="icon" className="relative border-slate-200 hover:bg-slate-50">
               <Bell className="w-5 h-5 text-slate-600" />
-              <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-rose-500 rounded-full border-2 border-white"></span>
             </Button>
           </div>
         </header>

@@ -1,17 +1,21 @@
 "use client";
 
-import { useRouter } from "next/navigation"; // <-- Tambahkan import ini di atas
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import DashboardLayout from "@/components/DashboardLayout";
 import { supabase } from "@/lib/supabase";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { toast } from "sonner";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Filter, Plus } from "lucide-react";
+import { 
+  Search, Plus, Ticket as TicketIcon, AlertCircle, 
+  CheckCircle2, Clock, Flame, ArrowUp, Minus, ArrowDown, 
+  ChevronRight, SlidersHorizontal, LayoutGrid
+} from "lucide-react";
 
 type TicketType = {
   id: string;
@@ -30,6 +34,8 @@ export default function TicketsPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [filterStatus, setFilterStatus] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  
   const [newTicket, setNewTicket] = useState({
     title: "", description: "", type: "incident", priority: "medium", category: "Network",
   });
@@ -37,7 +43,6 @@ export default function TicketsPage() {
   const fetchTickets = async () => {
     let query = supabase.from('tickets').select('*').order('created_at', { ascending: false });
     if (filterStatus !== "all") query = query.eq('status', filterStatus);
-    
     const { data, error } = await query;
     if (!error) setTickets(data || []);
   };
@@ -49,134 +54,247 @@ export default function TicketsPage() {
         fetchTickets();
       }).subscribe();
     return () => { supabase.removeChannel(subscription); };
-  }, [filterStatus]); // Refresh jika filter berubah
+  }, [filterStatus]);
 
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
-    const { error } = await supabase.from('tickets').insert([{ ...newTicket }]);
+    setIsSubmitting(true);
+    
+    const { data: { user } } = await supabase.auth.getUser();
+    
+    const { error } = await supabase.from('tickets').insert([{ 
+      ...newTicket,
+      created_by: user?.id 
+    }]);
+
     if (!error) {
+      toast.success("Tiket baru berhasil diterbitkan!");
       setIsFormOpen(false);
       setNewTicket({ title: "", description: "", type: "incident", priority: "medium", category: "Network" });
+    } else {
+      toast.error("Gagal membuat tiket.");
     }
+    setIsSubmitting(false);
   };
 
-  // Filter lokal untuk search bar
   const filteredTickets = tickets.filter(t => 
     t.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
     `TKT-${t.ticket_number}`.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  // Minimalist Icons
+  const getPriorityIcon = (priority: string) => {
+    switch(priority) {
+      case 'urgent': return <Flame className="w-3.5 h-3.5 mr-1.5" />;
+      case 'high': return <ArrowUp className="w-3.5 h-3.5 mr-1.5" />;
+      case 'medium': return <Minus className="w-3.5 h-3.5 mr-1.5" />;
+      case 'low': return <ArrowDown className="w-3.5 h-3.5 mr-1.5" />;
+      default: return null;
+    }
+  };
+
+  const getStatusIcon = (status: string) => {
+    switch(status) {
+      case 'resolved': return <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />;
+      case 'in_progress': return <Clock className="w-3.5 h-3.5 mr-1.5" />;
+      default: return <AlertCircle className="w-3.5 h-3.5 mr-1.5" />;
+    }
+  };
+
   return (
     <DashboardLayout>
-      <div className="flex flex-col gap-6 max-w-7xl mx-auto">
+      <div className="flex flex-col gap-8 max-w-7xl mx-auto w-full animate-in fade-in duration-700 pb-10">
         
-        {/* PAGE HEADER */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-800">Tickets Management</h1>
-            <p className="text-sm text-slate-500">Kelola dan pantau seluruh insiden dan permintaan layanan.</p>
+        {/* HEADER SECTION - Minimalist & Clean */}
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 pt-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-indigo-600 mb-2">
+              <LayoutGrid className="w-5 h-5" />
+              <span className="text-sm font-semibold tracking-wider uppercase">Service Desk</span>
+            </div>
+            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Manajemen Tiket</h1>
+            <p className="text-slate-500 text-base max-w-xl leading-relaxed">
+              Pantau, kelola, dan selesaikan insiden infrastruktur IT serta permintaan layanan pengguna secara real-time.
+            </p>
           </div>
+          
           <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-indigo-600 hover:bg-indigo-700 w-full sm:w-auto">
-                <Plus className="w-4 h-4 mr-2" /> Buat Tiket Baru
+              <Button className="bg-slate-900 hover:bg-slate-800 text-white w-full md:w-auto h-12 px-6 rounded-full shadow-lg shadow-slate-900/20 transition-all active:scale-95">
+                <Plus className="w-5 h-5 mr-2" /> Buat Tiket Baru
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[500px]">
-              <DialogHeader>
-                <DialogTitle>Formulir Tiket Baru</DialogTitle>
-                <DialogDescription>Pastikan detail insiden cukup jelas untuk memudahkan proses resolusi.</DialogDescription>
-              </DialogHeader>
-              <form onSubmit={handleCreateTicket} className="space-y-4 mt-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Judul Tiket</label>
-                  <Input placeholder="Contoh: Database ERP Timeout" value={newTicket.title} onChange={(e) => setNewTicket({...newTicket, title: e.target.value})} required />
-                </div>
-                {/* ... (Dropdown Tipe, Prioritas, Kategori tetap sama seperti sebelumnya) ... */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Tipe</label>
-                    <Select onValueChange={(val) => setNewTicket({...newTicket, type: val})} defaultValue={newTicket.type}>
-                      <SelectTrigger><SelectValue placeholder="Tipe" /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="incident">Incident</SelectItem>
-                        <SelectItem value="service_request">Service Request</SelectItem>
-                      </SelectContent>
-                    </Select>
+            <DialogContent className="sm:max-w-[600px] rounded-[24px] border-none shadow-2xl p-0 overflow-hidden">
+              <div className="p-8 bg-white">
+                <DialogHeader className="mb-6">
+                  <DialogTitle className="text-2xl font-bold text-slate-900">Formulir Tiket Baru</DialogTitle>
+                  <DialogDescription className="text-base text-slate-500">
+                    Isi detail masalah dengan jelas untuk mempercepat proses resolusi oleh tim agen.
+                  </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleCreateTicket} className="space-y-6">
+                  <div className="space-y-2.5">
+                    <label className="text-sm font-semibold text-slate-700">Subjek / Judul Tiket</label>
+                    <Input placeholder="Contoh: Database ERP Timeout" value={newTicket.title} onChange={(e) => setNewTicket({...newTicket, title: e.target.value})} className="bg-slate-50/50 border-slate-200 h-12 rounded-xl px-4 focus-visible:ring-indigo-500/50" required />
                   </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Prioritas</label>
+                  
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <div className="space-y-2.5">
+                      <label className="text-sm font-semibold text-slate-700">Kategori Layanan</label>
+                      <Select onValueChange={(val) => setNewTicket({...newTicket, category: val})} defaultValue={newTicket.category}>
+                        <SelectTrigger className="bg-slate-50/50 h-12 rounded-xl border-slate-200"><SelectValue placeholder="Pilih Kategori" /></SelectTrigger>
+                        <SelectContent className="rounded-xl">
+                          <SelectItem value="Network">Network & Internet</SelectItem>
+                          <SelectItem value="Hardware">Hardware & Perangkat</SelectItem>
+                          <SelectItem value="Database">Database & Server</SelectItem>
+                          <SelectItem value="Software">Aplikasi & Software</SelectItem>
+                          <SelectItem value="Access">Akses & Akun</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2.5">
+                      <label className="text-sm font-semibold text-slate-700">Tipe Tiket</label>
+                      <Select onValueChange={(val) => setNewTicket({...newTicket, type: val})} defaultValue={newTicket.type}>
+                        <SelectTrigger className="bg-slate-50/50 h-12 rounded-xl border-slate-200"><SelectValue placeholder="Tipe" /></SelectTrigger>
+                        <SelectContent className="rounded-xl">
+                          <SelectItem value="incident">Incident (Gangguan)</SelectItem>
+                          <SelectItem value="service_request">Service Request</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <label className="text-sm font-semibold text-slate-700">Tingkat Prioritas</label>
                     <Select onValueChange={(val) => setNewTicket({...newTicket, priority: val})} defaultValue={newTicket.priority}>
-                      <SelectTrigger><SelectValue placeholder="Prioritas" /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="low">Low</SelectItem>
-                        <SelectItem value="medium">Medium</SelectItem>
-                        <SelectItem value="high">High</SelectItem>
-                        <SelectItem value="urgent">Urgent</SelectItem>
+                      <SelectTrigger className="bg-slate-50/50 h-12 rounded-xl border-slate-200"><SelectValue placeholder="Prioritas" /></SelectTrigger>
+                      <SelectContent className="rounded-xl">
+                        <SelectItem value="low">Low (Normal)</SelectItem>
+                        <SelectItem value="medium">Medium (Menengah)</SelectItem>
+                        <SelectItem value="high">High (Tinggi)</SelectItem>
+                        <SelectItem value="urgent">Urgent (Kritis)</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                </div>
-                <Button type="submit" className="w-full bg-indigo-600 mt-6">Simpan & Terbitkan</Button>
-              </form>
+                  
+                  <Button type="submit" disabled={isSubmitting} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white h-12 rounded-xl text-base font-medium mt-4 transition-all">
+                    {isSubmitting ? "Menyimpan..." : "Simpan & Terbitkan Tiket"}
+                  </Button>
+                </form>
+              </div>
             </DialogContent>
           </Dialog>
         </div>
 
-        {/* DATA CARD */}
-        <Card className="border-none shadow-sm">
-          <CardHeader className="bg-white border-b border-slate-100 pb-4">
-            <div className="flex flex-col sm:flex-row justify-between gap-4">
-              <div className="relative w-full sm:w-80">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <Input 
-                  placeholder="Cari TKT- ID atau subjek..." 
-                  className="pl-10" 
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <Filter className="w-4 h-4 text-slate-500 hidden sm:block" />
-                <Select value={filterStatus} onValueChange={setFilterStatus}>
-                  <SelectTrigger className="w-full sm:w-40">
-                    <SelectValue placeholder="Filter Status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Semua Status</SelectItem>
-                    <SelectItem value="open">Open</SelectItem>
-                    <SelectItem value="in_progress">In Progress</SelectItem>
-                    <SelectItem value="resolved">Resolved</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+        {/* TOOLBAR & TABLE CONTAINER */}
+        <Card className="border border-slate-200 shadow-sm rounded-[24px] overflow-hidden bg-white">
+          
+          {/* TOOLBAR */}
+          <div className="p-4 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-4 bg-white/50 backdrop-blur-sm">
+            <div className="relative w-full sm:max-w-md">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+              <Input 
+                placeholder="Cari ID tiket atau subjek..." 
+                className="pl-12 bg-slate-50/80 border-transparent focus-visible:border-indigo-500 focus-visible:bg-white h-12 rounded-full transition-all text-sm w-full shadow-sm inset-shadow-sm" 
+                value={searchQuery} 
+                onChange={(e) => setSearchQuery(e.target.value)} 
+              />
             </div>
-          </CardHeader>
+            
+            <div className="flex items-center gap-3 w-full sm:w-auto">
+              <div className="h-12 px-4 flex items-center justify-center bg-slate-50 rounded-full border border-slate-100 text-slate-500 hidden sm:flex">
+                <SlidersHorizontal className="w-4 h-4 mr-2" />
+                <span className="text-sm font-medium">Filter</span>
+              </div>
+              <Select value={filterStatus} onValueChange={setFilterStatus}>
+                <SelectTrigger className="w-full sm:w-48 h-12 bg-slate-50 border-transparent rounded-full font-medium text-slate-700 shadow-sm focus:ring-0 focus:border-indigo-500 transition-all">
+                  <SelectValue placeholder="Semua Status" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-slate-100 shadow-xl">
+                  <SelectItem value="all" className="rounded-lg">Semua Status</SelectItem>
+                  <SelectItem value="open" className="rounded-lg">Menunggu (Open)</SelectItem>
+                  <SelectItem value="in_progress" className="rounded-lg">Dikerjakan</SelectItem>
+                  <SelectItem value="resolved" className="rounded-lg">Selesai (Resolved)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          
+          {/* TABLE DATA */}
           <CardContent className="p-0 overflow-x-auto">
-            <Table className="min-w-[800px]">
-              <TableHeader className="bg-slate-50">
-                <TableRow>
-                  <TableHead className="px-6 h-12 font-semibold text-slate-600">ID</TableHead>
-                  <TableHead className="font-semibold text-slate-600">Subjek</TableHead>
-                  <TableHead className="font-semibold text-slate-600">Kategori</TableHead>
-                  <TableHead className="font-semibold text-slate-600">Prioritas</TableHead>
-                  <TableHead className="font-semibold text-slate-600">Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-  {filteredTickets.map((ticket) => (
-    <TableRow 
-      key={ticket.id} 
-      className="hover:bg-slate-50 transition-colors cursor-pointer" // <-- Tambahkan cursor-pointer
-      onClick={() => router.push(`/tickets/${ticket.id}`)} // <-- Tambahkan onClick ini
-    >
-      <TableCell className="font-medium text-indigo-600 px-6">TKT-{ticket.ticket_number}</TableCell>
-      <TableCell className="font-medium text-slate-800">{ticket.title}</TableCell>
-      {/* ... (sisa TableCell lainnya sama persis) ... */}
-    </TableRow>
-  ))}
-</TableBody>
-            </Table>
+            {filteredTickets.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-24 text-center px-4">
+                <div className="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center mb-6 border border-slate-100 shadow-sm">
+                  <TicketIcon className="w-10 h-10 text-slate-300" />
+                </div>
+                <h3 className="text-xl font-bold text-slate-900">Tidak ada tiket ditemukan</h3>
+                <p className="text-slate-500 mt-2 max-w-md text-base leading-relaxed">
+                  Semua bersih! Tidak ada tiket yang sesuai dengan pencarian atau filter status Anda saat ini.
+                </p>
+              </div>
+            ) : (
+              <Table className="min-w-[900px]">
+                <TableHeader>
+                  <TableRow className="border-slate-100 hover:bg-transparent">
+                    <TableHead className="px-6 py-5 font-semibold text-slate-500 text-xs uppercase tracking-widest">Tiket ID</TableHead>
+                    <TableHead className="py-5 font-semibold text-slate-500 text-xs uppercase tracking-widest">Detail Layanan</TableHead>
+                    <TableHead className="py-5 font-semibold text-slate-500 text-xs uppercase tracking-widest">Prioritas</TableHead>
+                    <TableHead className="py-5 font-semibold text-slate-500 text-xs uppercase tracking-widest">Status</TableHead>
+                    <TableHead className="py-5 font-semibold text-slate-500 text-xs uppercase tracking-widest text-right pr-8">Aksi</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredTickets.map((ticket) => (
+                    <TableRow 
+                      key={ticket.id} 
+                      className="hover:bg-slate-50/80 transition-colors cursor-pointer border-slate-100 group"
+                      onClick={() => router.push(`/tickets/${ticket.id}`)}
+                    >
+                      <TableCell className="px-6 py-5 align-top">
+                        <span className="font-mono font-semibold text-slate-500 text-sm">
+                          TKT-{ticket.ticket_number}
+                        </span>
+                      </TableCell>
+                      
+                      <TableCell className="py-5 align-top">
+                        <p className="font-semibold text-slate-900 text-base mb-1 group-hover:text-indigo-600 transition-colors">{ticket.title}</p>
+                        <div className="flex items-center text-xs text-slate-500 font-medium">
+                          <span className="bg-slate-100 px-2 py-0.5 rounded-md mr-2">{ticket.category}</span>
+                          <span className="capitalize">{ticket.type.replace('_', ' ')}</span>
+                        </div>
+                      </TableCell>
+                      
+                      <TableCell className="py-5 align-top">
+                        <div className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold capitalize border transition-colors ${
+                          ticket.priority === "urgent" ? "bg-rose-50 text-rose-600 border-rose-100" : 
+                          ticket.priority === "high" ? "bg-orange-50 text-orange-600 border-orange-100" : 
+                          ticket.priority === "medium" ? "bg-blue-50 text-blue-600 border-blue-100" : 
+                          "bg-slate-50 text-slate-600 border-slate-200"
+                        }`}>
+                          {getPriorityIcon(ticket.priority)} {ticket.priority}
+                        </div>
+                      </TableCell>
+                      
+                      <TableCell className="py-5 align-top">
+                        <div className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold capitalize border transition-colors ${
+                          ticket.status === 'open' ? 'bg-amber-50 text-amber-600 border-amber-100' : 
+                          ticket.status === 'in_progress' ? 'bg-indigo-50 text-indigo-600 border-indigo-100' : 
+                          'bg-emerald-50 text-emerald-600 border-emerald-100'
+                        }`}>
+                          {getStatusIcon(ticket.status)} {ticket.status.replace('_', ' ')}
+                        </div>
+                      </TableCell>
+                      
+                      <TableCell className="py-5 text-right pr-8 align-middle">
+                        <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white border border-slate-200 text-slate-400 group-hover:border-indigo-200 group-hover:text-indigo-600 group-hover:bg-indigo-50 transition-all shadow-sm">
+                          <ChevronRight className="w-5 h-5" />
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
           </CardContent>
         </Card>
 
