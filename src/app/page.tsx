@@ -1,323 +1,287 @@
 "use client";
 
-import React, { useState } from "react";
-import DashboardLayout from "@/components/DashboardLayout";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import React from "react";
+import DashboardLayout from "@/components/layouts/DashboardLayout";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { toast } from "sonner";
-import {
-  CheckCircle2, Clock, Settings, TrendingUp, RefreshCcw, AlertCircle,
-  Activity, ArrowUpRight, Flame, Minus, ArrowDown, ChevronRight, LayoutGrid, CalendarDays, Download
+import { 
+  Ticket as TicketIcon, CheckCircle2, Clock, Hourglass, 
+  TrendingUp, TrendingDown
 } from "lucide-react";
 import {
-  LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
+  AreaChart, Area, PieChart, Pie, Cell,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from "recharts";
+import { useTheme } from "next-themes";
 
-// --- DUMMY DATA CHARTS (Simulasi Data Analitik Enterprise) ---
-const slaTrendData = [
-  { day: "Senin", compliance: 98 }, { day: "Selasa", compliance: 95 },
-  { day: "Rabu", compliance: 99 }, { day: "Kamis", compliance: 90 },
-  { day: "Jumat", compliance: 96 }, { day: "Sabtu", compliance: 100 }, { day: "Minggu", compliance: 100 },
+// --- DATA ---
+const volumeData = [
+  { date: "May 1", tickets: 1200 }, { date: "May 8", tickets: 1800 },
+  { date: "May 15", tickets: 1600 }, { date: "May 22", tickets: 2400 },
+  { date: "May 29", tickets: 1900 },
 ];
 
-const ticketCategoryData = [
-  { category: "Network", total: 45 }, { category: "Hardware", total: 30 },
-  { category: "Database", total: 15 }, { category: "Software", total: 25 }, { category: "Access", total: 55 },
+const resolutionTimeData = [
+  { name: "0 - 2 hrs", value: 35, color: "#3b82f6" }, // Blue
+  { name: "2 - 6 hrs", value: 40, color: "#10b981" }, // Green
+  { name: "6 - 12 hrs", value: 15, color: "#f59e0b" }, // Orange
+  { name: "12+ hrs", value: 10, color: "#f43f5e" },   // Rose
 ];
 
-const priorityDistributionData = [
-  { name: "Urgent", value: 12, color: "#f43f5e" }, // Rose-500
-  { name: "High", value: 25, color: "#f59e0b" },   // Amber-500
-  { name: "Medium", value: 45, color: "#3b82f6" }, // Blue-500
-  { name: "Low", value: 18, color: "#94a3b8" },    // Slate-400
+const slaData = [
+  { name: "Met", value: 2358, color: "#10b981" },     // Green
+  { name: "Breached", value: 178, color: "#f43f5e" }, // Rose
+  { name: "At Risk", value: 32, color: "#f59e0b" },   // Orange
 ];
 
-const recentTickets = [
-  { id: "TKT-2041", title: "Switch Core Cikarang Down", type: "Incident", priority: "urgent", status: "open", time: "10m left" },
-  { id: "TKT-2042", title: "Provisioning VM Baru", type: "Service Request", priority: "medium", status: "in_progress", time: "4h left" },
-  { id: "TKT-2043", title: "Latency tinggi di DB Production", type: "Incident", priority: "high", status: "open", time: "45m left" },
-  { id: "TKT-2044", title: "Reset Password ERP", type: "Service Request", priority: "low", status: "resolved", time: "Selesai" },
+const agents = [
+  { name: "Emma Clark", resolved: 362, time: "3h 12m", satisfaction: 94 },
+  { name: "Liam Wilson", resolved: 298, time: "4h 10m", satisfaction: 90 },
+  { name: "Olivia Brown", resolved: 276, time: "5h 05m", satisfaction: 88 },
+  { name: "Noah Davis", resolved: 243, time: "4h 45m", satisfaction: 85 },
 ];
 
 export default function DashboardOverview() {
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const handleRefreshData = () => {
-    setIsRefreshing(true);
-    setTimeout(() => {
-      setIsRefreshing(false);
-      toast.success("Sinkronisasi Berhasil", { description: "Metrik ITIL dan SLA terbaru telah dimuat dari server." });
-    }, 1200);
-  };
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+  const axisColor = isDark ? "#64748b" : "#94a3b8";
+  const gridColor = isDark ? "#1e293b" : "#f1f5f9";
 
   return (
     <DashboardLayout>
-      <div className="flex flex-col gap-8 max-w-7xl mx-auto w-full animate-in fade-in duration-700 pb-10">
+      <div className="flex flex-col gap-6 max-w-[1400px] mx-auto w-full animate-in fade-in duration-700 pb-10">
         
-        {/* HEADER SECTION - Symmetrical & Clean */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 pt-4">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-indigo-600 mb-2">
-              <LayoutGrid className="w-5 h-5" />
-              <span className="text-sm font-semibold tracking-wider uppercase">Executive Overview</span>
-            </div>
-            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">IT Operations Dashboard</h1>
-            <p className="text-slate-500 text-base max-w-xl leading-relaxed">
-              Ringkasan performa resolusi insiden dan kepatuhan SLA (Service Level Agreement) secara real-time.
-            </p>
-          </div>
-          
-          <div className="flex items-center gap-3 w-full md:w-auto">
-            <Button variant="outline" className="hidden sm:flex h-11 px-4 rounded-full border-slate-200 text-slate-600 hover:bg-slate-50">
-              <CalendarDays className="w-4 h-4 mr-2 text-slate-400" />
-              7 Hari Terakhir
-            </Button>
-            <Button variant="outline" className="hidden sm:flex h-11 w-11 p-0 rounded-full border-slate-200 text-slate-600 hover:bg-slate-50">
-              <Download className="w-4 h-4" />
-            </Button>
-            <Button 
-              onClick={handleRefreshData} 
-              disabled={isRefreshing}
-              className="bg-slate-900 hover:bg-slate-800 text-white h-11 px-6 rounded-full shadow-lg shadow-slate-900/20 w-full md:w-auto transition-all active:scale-95"
-            >
-              <RefreshCcw className={`w-4 h-4 mr-2 ${isRefreshing ? "animate-spin" : ""}`} /> 
-              {isRefreshing ? "Menyinkronkan..." : "Refresh Data"}
-            </Button>
-          </div>
+        {/* HEADER BRANDING (Mirip gambar atas) */}
+        <div className="bg-gradient-to-r from-indigo-600 to-purple-600 rounded-t-2xl p-4 md:p-6 text-white flex flex-col md:flex-row justify-between items-center shadow-lg shadow-indigo-600/20">
+          <h2 className="text-lg md:text-xl font-bold tracking-wide">ANALYTICS DASHBOARD</h2>
+          <Select defaultValue="this_month">
+            <SelectTrigger className="w-[140px] h-9 bg-white/20 border-none text-white focus:ring-0 backdrop-blur-sm rounded-lg mt-3 md:mt-0">
+              <SelectValue placeholder="Period" />
+            </SelectTrigger>
+            <SelectContent className="rounded-xl border-none shadow-xl">
+              <SelectItem value="this_month">This Month</SelectItem>
+              <SelectItem value="last_month">Last Month</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
-        {/* 4 KPI CARDS - 4 Columns */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        {/* CONTAINER UTAMA (Background Putih, Shadow Halus) */}
+        <div className="bg-white dark:bg-slate-900 rounded-b-2xl rounded-t-none -mt-6 p-6 shadow-sm border border-slate-100 dark:border-slate-800 space-y-6">
           
-          {/* KPI 1 */}
-          <Card className="border-none shadow-sm rounded-[24px] overflow-hidden group hover:shadow-md transition-shadow bg-white">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <p className="text-sm font-semibold text-slate-500">SLA Compliance</p>
-                <div className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center group-hover:scale-110 transition-transform"><CheckCircle2 className="w-5 h-5 text-emerald-600" /></div>
+          {/* TOP KPI CARDS (4 Kolom) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            
+            {/* KPI 1 */}
+            <div className="p-5 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950 flex items-center gap-4 shadow-sm hover:shadow-md transition-shadow">
+              <div className="w-12 h-12 rounded-xl bg-blue-500 text-white flex items-center justify-center shrink-0 shadow-inner">
+                <TicketIcon className="w-6 h-6" />
               </div>
-              <div className="flex items-end gap-3">
-                <h3 className="text-4xl font-extrabold text-slate-900 tracking-tight">96.8<span className="text-2xl text-slate-400">%</span></h3>
-              </div>
-              <div className="mt-3 flex items-center text-xs font-medium text-emerald-600 bg-emerald-50 w-fit px-2 py-1 rounded-md">
-                <TrendingUp className="w-3.5 h-3.5 mr-1"/> +1.2% dari target &gt;95%
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* KPI 2 */}
-          <Card className="border-none shadow-sm rounded-[24px] overflow-hidden group hover:shadow-md transition-shadow bg-white">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <p className="text-sm font-semibold text-slate-500">MTTA (Respon)</p>
-                <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center group-hover:scale-110 transition-transform"><Clock className="w-5 h-5 text-blue-600" /></div>
-              </div>
-              <div className="flex items-end gap-3">
-                <h3 className="text-4xl font-extrabold text-slate-900 tracking-tight">12<span className="text-2xl text-slate-400">m</span></h3>
-              </div>
-              <div className="mt-3 flex items-center text-xs font-medium text-blue-600 bg-blue-50 w-fit px-2 py-1 rounded-md">
-                <ArrowUpRight className="w-3.5 h-3.5 mr-1 rotate-180"/> Lebih cepat 3m
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* KPI 3 */}
-          <Card className="border-none shadow-sm rounded-[24px] overflow-hidden group hover:shadow-md transition-shadow bg-white">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <p className="text-sm font-semibold text-slate-500">MTTR (Resolusi)</p>
-                <div className="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center group-hover:scale-110 transition-transform"><Settings className="w-5 h-5 text-indigo-600" /></div>
-              </div>
-              <div className="flex items-end gap-3">
-                <h3 className="text-4xl font-extrabold text-slate-900 tracking-tight">2.4<span className="text-2xl text-slate-400">h</span></h3>
-              </div>
-              <div className="mt-3 flex items-center text-xs font-medium text-indigo-600 bg-indigo-50 w-fit px-2 py-1 rounded-md">
-                <CheckCircle2 className="w-3.5 h-3.5 mr-1"/> Dalam batas aman
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* KPI 4 */}
-          <Card className="border-none shadow-sm rounded-[24px] overflow-hidden group hover:shadow-md transition-shadow bg-rose-50/50 relative border border-rose-100">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-rose-500/10 rounded-bl-full -mr-4 -mt-4"></div>
-            <CardContent className="p-6 relative z-10">
-              <div className="flex items-center justify-between mb-4">
-                <p className="text-sm font-semibold text-rose-700">Active Breaches</p>
-                <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center group-hover:scale-110 transition-transform"><AlertCircle className="w-5 h-5 text-rose-600" /></div>
-              </div>
-              <div className="flex items-end gap-3">
-                <h3 className="text-4xl font-extrabold text-rose-600 tracking-tight">3</h3>
-              </div>
-              <div className="mt-3 flex items-center text-xs font-bold text-rose-700 bg-rose-100 w-fit px-2 py-1 rounded-md">
-                <AlertCircle className="w-3.5 h-3.5 mr-1"/> SLA Kedaluwarsa!
-              </div>
-            </CardContent>
-          </Card>
-
-        </div>
-
-        {/* MIDDLE CHARTS ROW - 2 Columns Symmetrical */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* LINE CHART */}
-          <Card className="border border-slate-100 shadow-sm rounded-[24px] bg-white overflow-hidden">
-            <CardHeader className="p-6 border-b border-slate-50">
-              <CardTitle className="text-lg text-slate-800">Tren Kepatuhan SLA</CardTitle>
-              <CardDescription>Persentase tiket yang diselesaikan dalam tenggat waktu.</CardDescription>
-            </CardHeader>
-            <CardContent className="p-6 h-[320px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={slaTrendData} margin={{ top: 10, right: 10, bottom: 0, left: -20 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                  <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} domain={[80, 100]} />
-                  <Tooltip 
-                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-                    itemStyle={{ fontWeight: 'bold' }}
-                  />
-                  <Legend iconType="circle" wrapperStyle={{ paddingTop: '20px', fontSize: '13px' }}/>
-                  <Line type="monotone" dataKey="compliance" name="Kepatuhan SLA (%)" stroke="#4f46e5" strokeWidth={4} dot={{ r: 0 }} activeDot={{ r: 6, fill: '#4f46e5', stroke: '#fff', strokeWidth: 2 }} />
-                </LineChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-
-          {/* BAR CHART */}
-          <Card className="border border-slate-100 shadow-sm rounded-[24px] bg-white overflow-hidden">
-            <CardHeader className="p-6 border-b border-slate-50">
-              <CardTitle className="text-lg text-slate-800">Beban Kerja Kategori IT</CardTitle>
-              <CardDescription>Distribusi tiket masuk berdasarkan klasifikasi sistem.</CardDescription>
-            </CardHeader>
-            <CardContent className="p-6 h-[320px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={ticketCategoryData} margin={{ top: 10, right: 30, bottom: 0, left: 0 }} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
-                  <XAxis type="number" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
-                  <YAxis dataKey="category" type="category" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} width={80} />
-                  <Tooltip 
-                    cursor={{ fill: '#f8fafc' }} 
-                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} 
-                  />
-                  <Bar dataKey="total" name="Total Tiket" fill="#0ea5e9" radius={[0, 6, 6, 0]} barSize={28} />
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* BOTTOM ROW - Table (Span 2) & Donut Chart (Span 1) */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
-          {/* RECENT TICKETS TABLE (Span 2) */}
-          <Card className="lg:col-span-2 border border-slate-100 shadow-sm rounded-[24px] bg-white overflow-hidden flex flex-col">
-            <CardHeader className="p-6 border-b border-slate-50 flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-lg text-slate-800">Insiden & Request Terkini</CardTitle>
-                <CardDescription>Tiket terbaru yang masuk ke antrean operasional.</CardDescription>
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Total Tickets</p>
+                <div className="flex items-baseline gap-2">
+                  <h3 className="text-2xl font-bold text-slate-800 dark:text-white">2,568</h3>
+                  <span className="text-[10px] font-bold text-emerald-500 flex items-center"><TrendingUp className="w-3 h-3 mr-0.5"/> 18.5%</span>
+                </div>
+                <p className="text-[10px] text-slate-400 mt-0.5">vs last month</p>
               </div>
-              <Button variant="ghost" size="sm" className="text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 font-medium">
-                Lihat Semua <ArrowUpRight className="w-4 h-4 ml-1" />
-              </Button>
-            </CardHeader>
-            <CardContent className="p-0 flex-1">
-              <Table>
-                <TableHeader className="bg-slate-50/50">
-                  <TableRow className="border-slate-100">
-                    <TableHead className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">ID</TableHead>
-                    <TableHead className="py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Subjek</TableHead>
-                    <TableHead className="py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Prioritas</TableHead>
-                    <TableHead className="py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider text-right pr-6">Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {recentTickets.map((ticket) => (
-                    <TableRow key={ticket.id} className="border-slate-100 hover:bg-slate-50/50 transition-colors group cursor-pointer">
-                      <TableCell className="px-6 py-4">
-                        <span className="font-bold text-slate-700">{ticket.id}</span>
-                      </TableCell>
-                      <TableCell className="py-4">
-                        <p className="font-semibold text-slate-900 group-hover:text-indigo-600 transition-colors">{ticket.title}</p>
-                        <p className="text-xs text-slate-500 mt-0.5">{ticket.type}</p>
-                      </TableCell>
-                      <TableCell className="py-4">
-                        <Badge variant="outline" className={`capitalize font-bold border ${
-                          ticket.priority === "urgent" ? "text-rose-600 border-rose-200 bg-rose-50" : 
-                          ticket.priority === "high" ? "text-amber-600 border-amber-200 bg-amber-50" : 
-                          ticket.priority === "medium" ? "text-blue-600 border-blue-200 bg-blue-50" : 
-                          "text-slate-600 border-slate-200 bg-slate-50"
-                        }`}>
-                          {ticket.priority}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="py-4 text-right pr-6">
-                        <span className="flex items-center justify-end gap-2 text-sm font-semibold text-slate-700 capitalize">
-                          <span className={`w-2 h-2 rounded-full shadow-sm ${
-                            ticket.status === 'open' ? 'bg-amber-400' : 
-                            ticket.status === 'in_progress' ? 'bg-blue-500' : 'bg-emerald-500'
-                          }`}></span>
-                          {ticket.status.replace('_', ' ')}
-                        </span>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+            </div>
 
-          {/* INSIGHT: PRIORITY DISTRIBUTION DONUT (Span 1) */}
-          <Card className="border border-slate-100 shadow-sm rounded-[24px] bg-white overflow-hidden flex flex-col">
-            <CardHeader className="p-6 border-b border-slate-50">
-              <CardTitle className="text-lg text-slate-800">Distribusi Prioritas</CardTitle>
-              <CardDescription>Komposisi tingkat urgensi tiket aktif.</CardDescription>
-            </CardHeader>
-            <CardContent className="p-6 flex-1 flex flex-col items-center justify-center">
-              <div className="h-[220px] w-full relative">
+            {/* KPI 2 */}
+            <div className="p-5 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950 flex items-center gap-4 shadow-sm hover:shadow-md transition-shadow">
+              <div className="w-12 h-12 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-inner">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Resolved Tickets</p>
+                <div className="flex items-baseline gap-2">
+                  <h3 className="text-2xl font-bold text-slate-800 dark:text-white">2,124</h3>
+                  <span className="text-[10px] font-bold text-emerald-500 flex items-center"><TrendingUp className="w-3 h-3 mr-0.5"/> 22.3%</span>
+                </div>
+                <p className="text-[10px] text-slate-400 mt-0.5">vs last month</p>
+              </div>
+            </div>
+
+            {/* KPI 3 */}
+            <div className="p-5 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950 flex items-center gap-4 shadow-sm hover:shadow-md transition-shadow">
+              <div className="w-12 h-12 rounded-xl bg-indigo-500 text-white flex items-center justify-center shrink-0 shadow-inner">
+                <Clock className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Avg. Resolution Time</p>
+                <div className="flex items-baseline gap-2">
+                  <h3 className="text-2xl font-bold text-slate-800 dark:text-white">4h 32m</h3>
+                  <span className="text-[10px] font-bold text-emerald-500 flex items-center"><TrendingDown className="w-3 h-3 mr-0.5"/> 15.7%</span>
+                </div>
+                <p className="text-[10px] text-slate-400 mt-0.5">vs last month</p>
+              </div>
+            </div>
+
+            {/* KPI 4 */}
+            <div className="p-5 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950 flex items-center gap-4 shadow-sm hover:shadow-md transition-shadow">
+              <div className="w-12 h-12 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-inner">
+                <Hourglass className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">SLA Met</p>
+                <div className="flex items-baseline gap-2">
+                  <h3 className="text-2xl font-bold text-slate-800 dark:text-white">92%</h3>
+                  <span className="text-[10px] font-bold text-emerald-500 flex items-center"><TrendingUp className="w-3 h-3 mr-0.5"/> 8.6%</span>
+                </div>
+                <p className="text-[10px] text-slate-400 mt-0.5">vs last month</p>
+              </div>
+            </div>
+
+          </div>
+
+          {/* CHARTS ROW 1 */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            
+            {/* TICKET VOLUME (Area Chart) */}
+            <div className="p-6 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm">
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide">Ticket Volume</h3>
+                <span className="text-xs font-semibold text-slate-400 bg-slate-50 dark:bg-slate-900 px-2 py-1 rounded">Daily</span>
+              </div>
+              <div className="h-[220px]">
                 <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={priorityDistributionData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={60}
-                      outerRadius={80}
-                      paddingAngle={5}
-                      dataKey="value"
-                      stroke="none"
-                    >
-                      {priorityDistributionData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip 
-                      contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} 
-                      itemStyle={{ fontWeight: 'bold' }}
-                    />
-                  </PieChart>
+                  <AreaChart data={volumeData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="colorTickets" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
+                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
+                    <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: axisColor, fontSize: 11 }} dy={10} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: axisColor, fontSize: 11 }} tickFormatter={(val) => `${val/1000}k`} />
+                    <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', backgroundColor: isDark ? '#1e293b' : '#fff', color: isDark ? '#fff' : '#000', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} />
+                    <Area type="monotone" dataKey="tickets" stroke="#3b82f6" strokeWidth={3} fillOpacity={1} fill="url(#colorTickets)" activeDot={{ r: 6, strokeWidth: 0 }} />
+                  </AreaChart>
                 </ResponsiveContainer>
-                {/* Center Text inside Donut */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="text-3xl font-extrabold text-slate-800">100</span>
-                  <span className="text-xs font-semibold text-slate-400">Total Tiket</span>
+              </div>
+            </div>
+
+            {/* RESOLUTION TIME (Donut Chart) */}
+            <div className="p-6 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm">
+              <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide mb-6">Resolution Time</h3>
+              <div className="flex flex-col sm:flex-row items-center justify-between h-[220px] gap-6">
+                <div className="h-full w-full sm:w-1/2 relative">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie data={resolutionTimeData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={4} dataKey="value" stroke="none">
+                        {resolutionTimeData.map((entry, index) => ( <Cell key={`cell-${index}`} fill={entry.color} /> ))}
+                      </Pie>
+                      <Tooltip contentStyle={{ borderRadius: '12px', border: 'none' }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  {/* Center Text */}
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                    <span className="text-xl font-bold text-slate-800 dark:text-white">4h 32m</span>
+                    <span className="text-[10px] font-semibold text-slate-400 uppercase">Average</span>
+                  </div>
+                </div>
+                
+                {/* Custom Legend */}
+                <div className="w-full sm:w-1/2 flex flex-col justify-center space-y-4">
+                  {resolutionTimeData.map((item) => (
+                    <div key={item.name} className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }}></div>
+                        <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{item.name}</span>
+                      </div>
+                      <span className="text-sm font-bold text-slate-800 dark:text-white">{item.value}%</span>
+                    </div>
+                  ))}
                 </div>
               </div>
-              
-              {/* Custom Legend */}
-              <div className="w-full grid grid-cols-2 gap-3 mt-4">
-                {priorityDistributionData.map((item) => (
-                  <div key={item.name} className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }}></div>
-                    <span className="text-sm font-medium text-slate-600">{item.name}</span>
-                  </div>
-                ))}
+            </div>
+
+          </div>
+
+          {/* CHARTS ROW 2 */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            
+            {/* AGENT PERFORMANCE (Table) */}
+            <div className="p-6 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm overflow-hidden flex flex-col">
+              <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide mb-4">Agent Performance</h3>
+              <div className="overflow-x-auto flex-1">
+                <Table className="w-full min-w-[400px]">
+                  <TableHeader>
+                    <TableRow className="border-none hover:bg-transparent">
+                      <TableHead className="text-[10px] font-bold text-slate-400 uppercase tracking-wider h-8">Agent</TableHead>
+                      <TableHead className="text-[10px] font-bold text-slate-400 uppercase tracking-wider text-center h-8">Resolved</TableHead>
+                      <TableHead className="text-[10px] font-bold text-slate-400 uppercase tracking-wider text-center h-8">Avg. Time</TableHead>
+                      <TableHead className="text-[10px] font-bold text-slate-400 uppercase tracking-wider text-right pr-4 h-8">Satisfaction</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {agents.map((agent, i) => (
+                      <TableRow key={i} className="border-slate-100 dark:border-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-900/50">
+                        <TableCell className="py-3 flex items-center gap-3">
+                          <div className="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                            {agent.name.substring(0,2).toUpperCase()}
+                          </div>
+                          <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{agent.name}</span>
+                        </TableCell>
+                        <TableCell className="py-3 text-center text-sm font-medium text-slate-600 dark:text-slate-400">{agent.resolved}</TableCell>
+                        <TableCell className="py-3 text-center text-sm font-medium text-slate-600 dark:text-slate-400">{agent.time}</TableCell>
+                        <TableCell className="py-3 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{agent.satisfaction}%</span>
+                            <div className="w-12 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                              <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${agent.satisfaction}%` }}></div>
+                            </div>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+
+            {/* SLA TRACKING (Half Donut) */}
+            <div className="p-6 rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm flex flex-col">
+              <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide mb-6">SLA Tracking</h3>
+              <div className="flex flex-col sm:flex-row items-center justify-between flex-1 gap-6">
+                
+                {/* Half Donut Container */}
+                <div className="h-[140px] w-full sm:w-1/2 relative flex justify-center items-end overflow-hidden pb-4">
+                  <ResponsiveContainer width="120%" height="200%">
+                    <PieChart>
+                      <Pie 
+                        data={slaData} cx="50%" cy="50%" startAngle={180} endAngle={0} innerRadius={70} outerRadius={90} paddingAngle={2} dataKey="value" stroke="none"
+                      >
+                        {slaData.map((entry, index) => ( <Cell key={`cell-${index}`} fill={entry.color} /> ))}
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="absolute bottom-6 flex flex-col items-center pointer-events-none">
+                    <span className="text-3xl font-extrabold text-slate-800 dark:text-white">92%</span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">SLA Met</span>
+                  </div>
+                </div>
+
+                {/* Legend Table */}
+                <div className="w-full sm:w-1/2 flex flex-col justify-center space-y-4 px-4">
+                  {slaData.map((item) => (
+                    <div key={item.name} className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }}></div>
+                        <span className="text-2xl font-bold text-slate-800 dark:text-white">{item.value.toLocaleString()}</span>
+                      </div>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{item.name}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+          </div>
 
         </div>
-
       </div>
     </DashboardLayout>
   );
