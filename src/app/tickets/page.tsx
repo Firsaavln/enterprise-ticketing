@@ -3,15 +3,14 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import DashboardLayout from "@/components/layouts/DashboardLayout";
-import { useTickets } from "@/hooks/useTickets"; // <-- Import Custom Hook
+import { useTickets } from "@/hooks/useTickets"; 
+import CreateTicketModal from "@/components/tickets/CreateTicketModal"; // <-- Import Komponen Terpisah
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
-  Search, Plus, Ticket as TicketIcon, AlertCircle, 
+  Search, Ticket as TicketIcon, AlertCircle, 
   CheckCircle2, Clock, Flame, ArrowUp, Minus, ArrowDown, 
   ChevronRight, SlidersHorizontal, LayoutGrid
 } from "lucide-react";
@@ -19,33 +18,12 @@ import {
 export default function TicketsPage() {
   const router = useRouter();
   
-  // State khusus UI (form, search, filter)
-  const [isFormOpen, setIsFormOpen] = useState(false);
+  // State khusus UI (hanya search & filter)
   const [filterStatus, setFilterStatus] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
   
-  const [newTicket, setNewTicket] = useState({
-    title: "", description: "", type: "incident", priority: "medium", category: "Network",
-  });
-
-  // PANGGIL CUSTOM HOOK DI SINI
-  const { tickets, isLoading, createTicket } = useTickets(filterStatus);
-
-  const handleCreateTicket = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    
-    // Logika simpan diurus oleh hook
-    const isSuccess = await createTicket(newTicket);
-
-    if (isSuccess) {
-      setIsFormOpen(false);
-      setNewTicket({ title: "", description: "", type: "incident", priority: "medium", category: "Network" });
-    }
-    
-    setIsSubmitting(false);
-  };
+  // PANGGIL CUSTOM HOOK (Data otomatis Realtime dari Supabase)
+  const { tickets, isLoading } = useTickets(filterStatus);
 
   // Filter pencarian lokal (Client-side)
   const filteredTickets = tickets.filter(t => 
@@ -89,72 +67,10 @@ export default function TicketsPage() {
             </p>
           </div>
           
-          <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-            <DialogTrigger asChild>
-              <Button className="bg-slate-900 hover:bg-slate-800 text-white w-full md:w-auto h-12 px-6 rounded-full shadow-lg shadow-slate-900/20 transition-all active:scale-95">
-                <Plus className="w-5 h-5 mr-2" /> Buat Tiket Baru
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[600px] rounded-[24px] border-none shadow-2xl p-0 overflow-hidden">
-              <div className="p-8 bg-white dark:bg-slate-950">
-                <DialogHeader className="mb-6">
-                  <DialogTitle className="text-2xl font-bold text-slate-900 dark:text-white">Formulir Tiket Baru</DialogTitle>
-                  <DialogDescription className="text-base text-slate-500">
-                    Isi detail masalah dengan jelas untuk mempercepat proses resolusi oleh tim agen.
-                  </DialogDescription>
-                </DialogHeader>
-                <form onSubmit={handleCreateTicket} className="space-y-6">
-                  <div className="space-y-2.5">
-                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Subjek / Judul Tiket</label>
-                    <Input placeholder="Contoh: Database ERP Timeout" value={newTicket.title} onChange={(e) => setNewTicket({...newTicket, title: e.target.value})} className="bg-slate-50/50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 h-12 rounded-xl px-4 focus-visible:ring-indigo-500/50" required />
-                  </div>
-                  
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                    <div className="space-y-2.5">
-                      <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Kategori Layanan</label>
-                      <Select onValueChange={(val) => setNewTicket({...newTicket, category: val})} defaultValue={newTicket.category}>
-                        <SelectTrigger className="bg-slate-50/50 dark:bg-slate-900 h-12 rounded-xl border-slate-200 dark:border-slate-800"><SelectValue placeholder="Pilih Kategori" /></SelectTrigger>
-                        <SelectContent className="rounded-xl">
-                          <SelectItem value="Network">Network & Internet</SelectItem>
-                          <SelectItem value="Hardware">Hardware & Perangkat</SelectItem>
-                          <SelectItem value="Database">Database & Server</SelectItem>
-                          <SelectItem value="Software">Aplikasi & Software</SelectItem>
-                          <SelectItem value="Access">Akses & Akun</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2.5">
-                      <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Tipe Tiket</label>
-                      <Select onValueChange={(val) => setNewTicket({...newTicket, type: val})} defaultValue={newTicket.type}>
-                        <SelectTrigger className="bg-slate-50/50 dark:bg-slate-900 h-12 rounded-xl border-slate-200 dark:border-slate-800"><SelectValue placeholder="Tipe" /></SelectTrigger>
-                        <SelectContent className="rounded-xl">
-                          <SelectItem value="incident">Incident (Gangguan)</SelectItem>
-                          <SelectItem value="service_request">Service Request</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Tingkat Prioritas</label>
-                    <Select onValueChange={(val) => setNewTicket({...newTicket, priority: val})} defaultValue={newTicket.priority}>
-                      <SelectTrigger className="bg-slate-50/50 dark:bg-slate-900 h-12 rounded-xl border-slate-200 dark:border-slate-800"><SelectValue placeholder="Prioritas" /></SelectTrigger>
-                      <SelectContent className="rounded-xl">
-                        <SelectItem value="low">Low (Normal)</SelectItem>
-                        <SelectItem value="medium">Medium (Menengah)</SelectItem>
-                        <SelectItem value="high">High (Tinggi)</SelectItem>
-                        <SelectItem value="urgent">Urgent (Kritis)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  <Button type="submit" disabled={isSubmitting} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white h-12 rounded-xl text-base font-medium mt-4 transition-all">
-                    {isSubmitting ? "Menyimpan..." : "Simpan & Terbitkan Tiket"}
-                  </Button>
-                </form>
-              </div>
-            </DialogContent>
-          </Dialog>
+          {/* TOMBOL & MODAL CREATE TICKET (Sangat Rapi!) */}
+          <CreateTicketModal onSuccess={() => {
+            // Kosongkan karena realtime Supabase di useTickets otomatis memperbarui tabel
+          }} />
         </div>
 
         {/* TOOLBAR & TABLE CONTAINER */}

@@ -6,32 +6,58 @@ import { toast } from "sonner";
 export function useTickets(filterStatus: string = "all") {
   const [tickets, setTickets] = useState<TicketType[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [userRole, setUserRole] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchTickets = async () => {
+    const fetchTicketsAndRole = async () => {
       setIsLoading(true);
-      let query = supabase.from('tickets').select('*').order('created_at', { ascending: false });
       
+      // 1. Ambil ID Pengguna yang sedang aktif
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) {
+        setIsLoading(false);
+        return;
+      }
+
+      // 2. Ambil Role Pengguna dari tabel profiles
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .single();
+
+      const role = profile?.role || "user";
+      setUserRole(role);
+
+      // 3. Bangun Query berdasarkan Role
+      let query = supabase.from("tickets").select("*").order("created_at", { ascending: false });
+      
+      // LOGIKA RBAC: Jika user biasa, batasi hanya tiket miliknya sendiri
+      if (role === "user") {
+        query = query.eq("created_by", user.id);
+      }
+
+      // Tambahkan filter status jika dipilih selain 'all'
       if (filterStatus !== "all") {
-        query = query.eq('status', filterStatus);
+        query = query.eq("status", filterStatus);
       }
       
-      const { data, error } = await query;
+      const { data: ticketsData, error: ticketsError } = await query;
       
-      if (error) {
+      if (ticketsError) {
         toast.error("Gagal mengambil data tiket.");
       } else {
-        setTickets(data || []);
+        setTickets(ticketsData || []);
       }
       setIsLoading(false);
     };
 
-    fetchTickets();
+    fetchTicketsAndRole();
 
     // Mengaktifkan Realtime Subscription
-    const subscription = supabase.channel('public:tickets')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tickets' }, () => {
-        fetchTickets(); // Refresh data secara otomatis saat ada perubahan di database
+    const subscription = supabase.channel("public:tickets")
+      .on("postgres_changes", { event: "*", schema: "public", table: "tickets" }, () => {
+        fetchTicketsAndRole(); 
       }).subscribe();
 
     return () => { 
@@ -43,7 +69,7 @@ export function useTickets(filterStatus: string = "all") {
   const createTicket = async (newTicket: Partial<TicketType>) => {
     const { data: { user } } = await supabase.auth.getUser();
     
-    const { error } = await supabase.from('tickets').insert([{ 
+    const { error } = await supabase.from("tickets").insert([{ 
       ...newTicket,
       created_by: user?.id 
     }]);
@@ -54,8 +80,8 @@ export function useTickets(filterStatus: string = "all") {
     }
     
     toast.success("Tiket baru berhasil diterbitkan!");
-    return true; // Mengembalikan true jika sukses agar form di UI bisa di-reset
+    return true;
   };
 
-  return { tickets, isLoading, createTicket };
+  return { tickets, isLoading, createTicket, userRole };
 }
